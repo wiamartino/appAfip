@@ -6,11 +6,12 @@
 const app = require('../app');
 const debug = require('debug')('appafip:server');
 const http = require('http');
+const config = require('../config/config');
 
 /**
  * Get port from environment and store in Express.
  */
-const port = normalizePort(process.env.PORT || '3000');
+const port = normalizePort(config.server.port);
 app.set('port', port);
 
 /**
@@ -77,4 +78,5 @@ function onListening() {
   const bind =
     typeof addr === 'string' ? `pipe ${addr}` : `port ${addr.port}`;
   debug(`Listening on ${bind}`);
+  console.log(`AppAfip server running on ${bind}`);
 }

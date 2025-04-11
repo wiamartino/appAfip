@@ -1,21 +1,37 @@
 {
   "name": "appafip",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
+  "description": "Generador de certificados digitales para AFIP",
   "scripts": {
-    "start": "node ./bin/www"
+    "start": "node ./bin/www",
+    "dev": "nodemon ./bin/www",
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "lint": "eslint ."
   },
   "dependencies": {
     "archiver": "^5.3.1",
     "body-parser": "^1.20.2",
+    "compression": "^1.7.4",
     "cookie-parser": "~1.4.3",
     "debug": "^4.3.4",
+    "dotenv": "^16.0.3",
     "ejs": "^3.1.9",
     "express": "^4.18.2",
     "express-fileupload": "^1.4.0",
     "forge": "^2.3.0",
+    "helmet": "^7.0.0",
     "morgan": "^1.10.0",
     "node-forge": "^1.3.1",
     "serve-favicon": "^2.5.0"
-  }
+  },
+  "devDependencies": {
+    "eslint": "^8.38.0",
+    "nodemon": "^2.0.22"
+  },
+  "engines": {
+    "node": ">=14.0.0"
+  },
+  "author": "Walter Martino <walteriamartino@gmail.com>",
+  "license": "MIT"
 }
