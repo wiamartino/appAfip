@@ -93,12 +93,32 @@ exports.generateP12 = (req, res, next) => {
       return next(error);
     }
 
+    // Validar tipo MIME y tamaño
+    const allowedPrivMime = ['application/x-pem-file', 'text/plain', 'application/octet-stream'];
+    const allowedCertMime = ['application/x-pem-file', 'text/plain', 'application/octet-stream'];
+    const maxFileSize = 2 * 1024 * 1024; // 2MB por archivo
+
+    const privadaFile = req.files.privada;
+    const certFile = req.files.certCRT;
+
+    if (!allowedPrivMime.includes(privadaFile.mimetype) || !allowedCertMime.includes(certFile.mimetype)) {
+      const error = new Error('Tipo de archivo no permitido');
+      error.status = 400;
+      return next(error);
+    }
+
+    if (privadaFile.size > maxFileSize || certFile.size > maxFileSize) {
+      const error = new Error('El archivo excede el tamaño máximo permitido');
+      error.status = 413;
+      return next(error);
+    }
+
     // Validar el formato de los archivos
     let privateKey, cert;
     
     try {
-      privateKey = forge.pki.privateKeyFromPem(req.files.privada.data.toString());
-      cert = forge.pki.certificateFromPem(req.files.certCRT.data.toString());
+      privateKey = forge.pki.privateKeyFromPem(privadaFile.data.toString());
+      cert = forge.pki.certificateFromPem(certFile.data.toString());
     } catch (e) {
       const error = new Error('Formato de archivo inválido');
       error.status = 400;

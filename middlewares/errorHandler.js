@@ -10,7 +10,19 @@ module.exports = (err, req, res, next) => {
   res.locals.message = err.message;
   res.locals.error = req.app.get('env') === 'development' ? err : {};
 
-  // Enviar respuesta
-  res.status(err.status || 500);
+  const status = err.status || 500;
+  res.status(status);
+
+  // Si el cliente acepta JSON, devolver formato JSON
+  if (req.accepts('json') && !req.accepts('html')) {
+    return res.json({
+      error: {
+        message: err.message || 'Internal Server Error',
+        status,
+      }
+    });
+  }
+
+  // Por defecto, renderizar vista de error HTML
   res.render('error');
 };
