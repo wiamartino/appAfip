@@ -29,6 +29,11 @@ router.post('/getCerts', genLimiter, validateGenerateCerts, (req, res, next) => 
   if (!errors.isEmpty()) {
     const err = new Error(errors.array().map(e => e.msg).join(', '));
     err.status = 400;
+    err.validationErrors = errors.array().map(e => ({
+      param: e.param,
+      msg: e.msg,
+      value: e.value
+    }));
     return next(err);
   }
   return certificateController.generateCerts(req, res, next);
@@ -44,6 +49,11 @@ router.post('/getP12', genLimiter, validateGenerateP12, (req, res, next) => {
   if (!errors.isEmpty()) {
     const err = new Error(errors.array().map(e => e.msg).join(', '));
     err.status = 400;
+    err.validationErrors = errors.array().map(e => ({
+      param: e.param,
+      msg: e.msg,
+      value: e.value
+    }));
     return next(err);
   }
   return certificateController.generateP12(req, res, next);
