@@ -1,5 +1,13 @@
 // Minimal client-side validation & UX enhancements without external libraries
 (function() {
+  // Initialize toast (ensure it starts hidden)
+  function initToast() {
+    var toast = document.getElementById('successToast');
+    if (toast) {
+      toast.classList.remove('show');
+    }
+  }
+
   // Generic toast display (success or error)
   function showToast(message, type) {
     var toast = document.getElementById('successToast');
@@ -173,6 +181,8 @@
     });
   }
 
+  // Initialize on page load
+  initToast();
   attachValidation('getcertsForm');
   attachValidation('getP12Form');
 })();
