@@ -19,9 +19,9 @@ router.get('/', (req, res) => {
 // Validaciones para generación de CSR
 const validateGenerateCerts = [
   body('param_c').isString().isLength({ min: 2, max: 2 }).withMessage('Código de país debe tener 2 caracteres'),
-  body('param_o').isString().isLength({ min: 2, max: 100 }).trim().escape().withMessage('Organización inválida'),
-  body('param_cn').isString().isLength({ min: 3, max: 100 }).trim().escape().withMessage('CN inválido'),
-  body('param_snumber').isString().isLength({ min: 11, max: 11 }).withMessage('CUIT debe tener 11 dígitos'),
+  body('param_o').isString().isLength({ min: 2, max: 100 }).trim().withMessage('Organización inválida'),
+  body('param_cn').isString().isLength({ min: 3, max: 100 }).trim().withMessage('CN inválido'),
+  body('param_snumber').isString().trim().matches(/^\d{11}$/).withMessage('CUIT debe tener 11 dígitos'),
 ];
 
 router.post('/getCerts', genLimiter, validateGenerateCerts, (req, res, next) => {
@@ -35,7 +35,7 @@ router.post('/getCerts', genLimiter, validateGenerateCerts, (req, res, next) => 
 });
 // Validaciones para generación de P12
 const validateGenerateP12 = [
-  body('userp12').isString().isLength({ min: 3, max: 100 }).trim().escape().withMessage('Usuario inválido'),
+  body('userp12').isString().isLength({ min: 3, max: 100 }).trim().withMessage('Usuario inválido'),
   body('passp12').isString().isLength({ min: 6, max: 128 }).withMessage('Contraseña inválida'),
 ];
 
