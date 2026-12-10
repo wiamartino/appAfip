@@ -49,8 +49,8 @@ showToast('CUIT debe tener 11 dígitos', 'error');
     "status": 400
   },
   "errors": [
-    { "param": "param_snumber", "msg": "CUIT debe tener 11 dígitos", "value": "123" },
-    { "param": "param_o", "msg": "Organización inválida", "value": "" }
+    { "param": "param_snumber", "msg": "CUIT debe tener 11 dígitos" },
+    { "param": "param_o", "msg": "La organización debe tener entre 2 y 64 caracteres" }
   ]
 }
 ```
@@ -97,7 +97,7 @@ showToast('CUIT debe tener 11 dígitos', 'error');
 
 ### `/routes/index.js`
 - Both `/getCerts` and `/getP12` routes now populate `err.validationErrors`
-- Validation errors include param, msg, and value for field-specific feedback
+- Validation errors include param (the field name) and msg for field-specific feedback; submitted values are not echoed back
 
 ### `/views/index.ejs`
 - Updated toast div with initial class `toast-success`

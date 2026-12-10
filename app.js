@@ -10,7 +10,7 @@ const rateLimit = require('express-rate-limit');
 const favicon = require('serve-favicon');
 
 // Cargar variables de entorno si existe .env
-require('dotenv').config();
+require('dotenv').config({ quiet: true });
 // Importar config después de cargar dotenv
 const config = require('./config/config');
 
@@ -20,13 +20,18 @@ const indexRouter = require('./routes/index');
 const app = express();
 app.disable('x-powered-by');
 
-// Seguridad
-// Seguridad con configuración por defecto. Ajustar CSP sólo si se necesitan CDNs.
-app.use(helmet());
-// CSP en producción estricto (solo recursos locales)
-if (process.env.NODE_ENV === 'production') {
-  app.use(
-    helmet.contentSecurityPolicy({
+// Detrás de un proxy inverso (TRUST_PROXY) para que req.ip y el rate limiting usen la IP real
+const trust = config.server.trustProxy;
+if (trust && trust !== 'false') {
+  app.set('trust proxy', /^\d+$/.test(trust) ? parseInt(trust, 10) : trust === 'true' ? true : trust);
+}
+
+// Seguridad: la página sólo usa recursos locales, así que la CSP es estricta
+// en todos los entornos. upgrade-insecure-requests sólo en producción (HTTPS).
+const isProduction = process.env.NODE_ENV === 'production';
+app.use(
+  helmet({
+    contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'"],
@@ -35,24 +40,13 @@ if (process.env.NODE_ENV === 'production') {
         imgSrc: ["'self'", 'data:'],
         objectSrc: ["'none'"],
         baseUri: ["'self'"],
+        formAction: ["'self'"],
         frameAncestors: ["'none'"],
-        upgradeInsecureRequests: [],
+        upgradeInsecureRequests: isProduction ? [] : null,
       },
-    })
-  );
-} else {
-  app.use(
-    helmet.contentSecurityPolicy({
-      directives: {
-        defaultSrc: ["'self'"],
-        scriptSrc: ["'self'", 'https://code.jquery.com', 'https://cdn.jsdelivr.net', 'https://unpkg.com'],
-        styleSrc: ["'self'", 'https://fonts.googleapis.com', 'https://unpkg.com', "'unsafe-inline'"],
-        fontSrc: ["'self'", 'https://fonts.gstatic.com'],
-        imgSrc: ["'self'", 'data:'],
-      },
-    })
-  );
-}
+    },
+  })
+);
 
 // Compresión para mejorar rendimiento
 app.use(compression());
@@ -82,14 +76,16 @@ app.use(logger(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 app.use(cookieParser());
-app.use(express.static(path.join(__dirname, 'public'), { maxAge: '7d', immutable: true }));
+// Sin `immutable`: los nombres de archivo no llevan hash, así que tras un deploy
+// los navegadores deben poder revalidar los recursos.
+app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
+// Los archivos (clave y certificado) son chicos: se mantienen en memoria y no se
+// escriben en disco, así no quedan claves privadas en archivos temporales.
 app.use(fileUpload({
-  limits: { fileSize: 10 * 1024 * 1024 }, // Límite de tamaño de archivo: 10MB
+  limits: { fileSize: config.files.maxUploadSize, files: 2 },
   abortOnLimit: true,
-  safeFileNames: true,
-  preserveExtension: true,
-  useTempFiles: true,
-  tempFileDir: '/tmp'
+  responseOnLimit: 'El archivo excede el tamaño máximo permitido',
+  useTempFiles: false
 }));
 
 // Rutas

@@ -1,29 +1,32 @@
+const fs = require('fs');
+const path = require('path');
 const certificateController = require('../controllers/certificateController');
-const validator = require('../utils/validator');
-const forge = require('node-forge');
 
-// Mock only the validator module
-jest.mock('../utils/validator');
+const VALID_CUIT = '20301234563';
+const privatePem = fs.readFileSync(path.join(__dirname, 'fixtures', 'private.pem'));
+const certPem = fs.readFileSync(path.join(__dirname, 'fixtures', 'cert.crt'));
 
 describe('Certificate Controller', () => {
   let req, res, next;
 
   beforeEach(() => {
-    req = {
-      body: {},
-      files: {}
-    };
+    req = { body: {}, files: {} };
     res = {
-      attachment: jest.fn(),
-      setHeader: jest.fn(),
-      send: jest.fn(),
-      pipe: jest.fn()
+      attachment: jest.fn().mockReturnThis(),
+      type: jest.fn().mockReturnThis(),
+      send: jest.fn().mockReturnThis(),
     };
     next = jest.fn();
-
-    // Reset mocks
-    jest.clearAllMocks();
   });
+
+  function expectError(message, status = 400) {
+    expect(next).toHaveBeenCalledTimes(1);
+    const error = next.mock.calls[0][0];
+    expect(error).toBeInstanceOf(Error);
+    expect(error.message).toBe(message);
+    expect(error.status).toBe(status);
+    expect(res.send).not.toHaveBeenCalled();
+  }
 
   describe('generateCerts', () => {
     beforeEach(() => {
@@ -31,162 +34,122 @@ describe('Certificate Controller', () => {
         param_c: 'AR',
         param_o: 'Test Org',
         param_cn: 'Test.CN',
-        param_snumber: '20309999995'
+        param_snumber: VALID_CUIT,
       };
-
-      validator.sanitizeInput.mockImplementation((input) => input);
-      validator.validateCuit.mockReturnValue(true);
-      validator.validateOrg.mockReturnValue(true);
-      validator.validateCN.mockReturnValue(true);
     });
 
-    it('should validate CUIT and reject invalid', () => {
-      validator.validateCuit.mockReturnValue(false);
-      
-      certificateController.generateCerts(req, res, next);
-      
-      expect(next).toHaveBeenCalled();
-      const error = next.mock.calls[0][0];
-      expect(error.message).toBe('CUIT inválido');
-      expect(error.status).toBe(400);
+    it('rejects an invalid CUIT', async () => {
+      req.body.param_snumber = '20301234567';
+      await certificateController.generateCerts(req, res, next);
+      expectError('CUIT inválido');
     });
 
-    it('should validate organization and reject invalid', () => {
-      validator.validateOrg.mockReturnValue(false);
-      
-      certificateController.generateCerts(req, res, next);
-      
-      expect(next).toHaveBeenCalled();
-      const error = next.mock.calls[0][0];
-      expect(error.message).toBe('Organización inválida');
-      expect(error.status).toBe(400);
+    it('rejects an invalid organization', async () => {
+      req.body.param_o = 'Bad@Org';
+      await certificateController.generateCerts(req, res, next);
+      expectError('Organización inválida');
     });
 
-    it('should validate CN and reject invalid', () => {
-      validator.validateCN.mockReturnValue(false);
-      
-      certificateController.generateCerts(req, res, next);
-      
-      expect(next).toHaveBeenCalled();
-      const error = next.mock.calls[0][0];
-      expect(error.message).toBe('Common Name inválido');
-      expect(error.status).toBe(400);
+    it('rejects an invalid CN', async () => {
+      req.body.param_cn = 'x';
+      await certificateController.generateCerts(req, res, next);
+      expectError('Common Name inválido');
     });
 
-    it('should sanitize all input fields', () => {
-      // Mock response properly to prevent piping errors
-      res.pipe = jest.fn().mockReturnThis();
-      
-      certificateController.generateCerts(req, res, next);
-      
-      expect(validator.sanitizeInput).toHaveBeenCalledWith('AR');
-      expect(validator.sanitizeInput).toHaveBeenCalledWith('Test Org');
-      expect(validator.sanitizeInput).toHaveBeenCalledWith('Test.CN');
-      expect(validator.sanitizeInput).toHaveBeenCalledWith('20309999995');
+    it('rejects an invalid country code', async () => {
+      req.body.param_c = '1A';
+      await certificateController.generateCerts(req, res, next);
+      expectError('Código de país inválido');
+    });
+
+    it('sends a zip attachment on success', async () => {
+      await certificateController.generateCerts(req, res, next);
+
+      expect(next).not.toHaveBeenCalled();
+      expect(res.attachment).toHaveBeenCalledWith('certificados - Test Org.zip');
+      expect(res.type).toHaveBeenCalledWith('application/zip');
+      expect(Buffer.isBuffer(res.send.mock.calls[0][0])).toBe(true);
+    });
+
+    it('sanitizes HTML characters out of the organization', async () => {
+      req.body.param_o = '<Test Org>';
+      await certificateController.generateCerts(req, res, next);
+
+      expect(res.attachment).toHaveBeenCalledWith('certificados - Test Org.zip');
     });
   });
+
   describe('generateP12', () => {
     beforeEach(() => {
-      req.body = {
-        userp12: 'testuser',
-        passp12: 'StrongPass123!'
-      };
+      req.body = { userp12: 'testuser', passp12: 'StrongPass123!' };
       req.files = {
-        privada: {
-          data: Buffer.from('-----BEGIN PRIVATE KEY-----\ntest\n-----END PRIVATE KEY-----'),
-          mimetype: 'text/plain',
-          size: 1024
-        },
-        certCRT: {
-          data: Buffer.from('-----BEGIN CERTIFICATE-----\ntest\n-----END CERTIFICATE-----'),
-          mimetype: 'text/plain',
-          size: 1024
-        }
+        privada: { name: 'privada.key', data: privatePem, mimetype: 'application/octet-stream', size: privatePem.length },
+        certCRT: { name: 'cert.crt', data: certPem, mimetype: 'application/x-x509-ca-cert', size: certPem.length },
       };
-
-      validator.sanitizeInput.mockImplementation((input) => input);
     });
 
-    it('should reject request without files', () => {
+    it('rejects a request without files', () => {
       req.files = null;
-      
       certificateController.generateP12(req, res, next);
-      
-      expect(next).toHaveBeenCalled();
-      const error = next.mock.calls[0][0];
-      expect(error.message).toBe('Faltan archivos requeridos');
-      expect(error.status).toBe(400);
+      expectError('Faltan archivos requeridos');
     });
 
-    it('should reject request without private key file', () => {
+    it('rejects a request without private key file', () => {
       delete req.files.privada;
-      
       certificateController.generateP12(req, res, next);
-      
-      expect(next).toHaveBeenCalled();
-      const error = next.mock.calls[0][0];
-      expect(error.message).toBe('Faltan archivos requeridos');
-      expect(error.status).toBe(400);
+      expectError('Faltan archivos requeridos');
     });
 
-    it('should reject request without certificate file', () => {
+    it('rejects a request without certificate file', () => {
       delete req.files.certCRT;
-      
       certificateController.generateP12(req, res, next);
-      
-      expect(next).toHaveBeenCalled();
-      const error = next.mock.calls[0][0];
-      expect(error.message).toBe('Faltan archivos requeridos');
-      expect(error.status).toBe(400);
+      expectError('Faltan archivos requeridos');
     });
 
-    it('should reject files with invalid MIME type', () => {
-      req.files.privada.mimetype = 'application/pdf';
-      
+    it('rejects several files in the same field', () => {
+      req.files.privada = [req.files.privada, req.files.privada];
       certificateController.generateP12(req, res, next);
-      
-      expect(next).toHaveBeenCalled();
-      const error = next.mock.calls[0][0];
-      expect(error.message).toBe('Tipo de archivo no permitido');
-      expect(error.status).toBe(400);
+      expectError('Debe enviar un solo archivo por campo');
     });
 
-    it('should reject files exceeding size limit', () => {
-      req.files.privada.size = 3 * 1024 * 1024; // 3MB
-      
+    it('rejects files with a disallowed extension', () => {
+      req.files.privada.name = 'privada.pdf';
       certificateController.generateP12(req, res, next);
-      
-      expect(next).toHaveBeenCalled();
-      const error = next.mock.calls[0][0];
-      expect(error.message).toBe('El archivo excede el tamaño máximo permitido');
-      expect(error.status).toBe(413);
+      expectError('Tipo de archivo no permitido');
     });
 
-    it('should reject invalid PEM format for private key', () => {
-      // Test with actual invalid PEM data that will cause parsing to fail
+    it('does not depend on the MIME type sent by the browser', () => {
+      req.files.privada.mimetype = 'application/x-iwork-keynote-sffkey';
+      certificateController.generateP12(req, res, next);
+      expect(next).not.toHaveBeenCalled();
+      expect(res.send).toHaveBeenCalled();
+    });
+
+    it('rejects files exceeding size limit', () => {
+      req.files.privada.size = 3 * 1024 * 1024;
+      certificateController.generateP12(req, res, next);
+      expectError('El archivo excede el tamaño máximo permitido', 413);
+    });
+
+    it('rejects invalid PEM content', () => {
       req.files.privada.data = Buffer.from('invalid key data');
-      req.files.certCRT.data = Buffer.from('-----BEGIN CERTIFICATE-----\ntest\n-----END CERTIFICATE-----');
-      
       certificateController.generateP12(req, res, next);
-      
-      expect(next).toHaveBeenCalled();
-      const error = next.mock.calls[0][0];
-      expect(error.message).toBe('Formato de archivo inválido');
-      expect(error.status).toBe(400);
+      expectError('Formato de archivo inválido');
     });
 
-    it('should sanitize username but not password', () => {
-      // Mock response objects to prevent errors
-      res.pipe = jest.fn().mockReturnThis();
-      
-      // Just verify the function is called with the username
+    it('rejects empty file content', () => {
+      req.files.certCRT.data = Buffer.alloc(0);
       certificateController.generateP12(req, res, next);
-      
-      expect(validator.sanitizeInput).toHaveBeenCalledWith('testuser');
-      // Password should not be sanitized - verify it wasn't called with password
-      const calls = validator.sanitizeInput.mock.calls;
-      const passwordCalled = calls.some(call => call[0] === 'StrongPass123!');
-      expect(passwordCalled).toBe(false);
+      expectError('Formato de archivo inválido');
+    });
+
+    it('sends the P12 as an attachment named after the user', () => {
+      certificateController.generateP12(req, res, next);
+
+      expect(next).not.toHaveBeenCalled();
+      expect(res.attachment).toHaveBeenCalledWith('testuser+store.p12');
+      expect(res.type).toHaveBeenCalledWith('application/x-pkcs12');
+      expect(Buffer.isBuffer(res.send.mock.calls[0][0])).toBe(true);
     });
   });
 });

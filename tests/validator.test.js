@@ -23,10 +23,27 @@ describe('Validator utility', () => {
       expect(validator.validateCuit('abcdefghijk')).toBe(false);
     });
 
+    it('should reject CUIT whose check digit computes to 10', () => {
+      // 20-00000001-?: 11 - (suma % 11) = 10, no existe dígito válido (antes se aceptaba con 9)
+      expect(validator.validateCuit('20000000019')).toBe(false);
+    });
+
     it('should reject empty or null CUIT', () => {
       expect(validator.validateCuit('')).toBe(false);
       expect(validator.validateCuit(null)).toBe(false);
       expect(validator.validateCuit(undefined)).toBe(false);
+    });
+  });
+
+  describe('normalizeCuit', () => {
+    it('should remove dashes and spaces', () => {
+      expect(validator.normalizeCuit('20-30123456-3')).toBe('20301234563');
+      expect(validator.normalizeCuit(' 20 30123456 3 ')).toBe('20301234563');
+    });
+
+    it('should handle null and undefined', () => {
+      expect(validator.normalizeCuit(null)).toBe('');
+      expect(validator.normalizeCuit(undefined)).toBe('');
     });
   });
 
@@ -65,14 +82,19 @@ describe('Validator utility', () => {
       expect(validator.validateOrg('ABC & Co.')).toBe(true);
     });
 
+    it('should accept accents and ñ', () => {
+      expect(validator.validateOrg('Año Ñandú S.R.L.')).toBe(true);
+      expect(validator.validateOrg('Panadería Pérez, Hnos.')).toBe(true);
+    });
+
     it('should reject too short organization names', () => {
       expect(validator.validateOrg('A')).toBe(false);
       expect(validator.validateOrg('x')).toBe(false);
     });
 
     it('should reject too long organization names', () => {
-      const longName = 'A'.repeat(101);
-      expect(validator.validateOrg(longName)).toBe(false);
+      expect(validator.validateOrg('A'.repeat(64))).toBe(true);
+      expect(validator.validateOrg('A'.repeat(65))).toBe(false);
     });
 
     it('should reject organization with invalid characters', () => {
@@ -93,6 +115,7 @@ describe('Validator utility', () => {
       expect(validator.validateCN('Test.CN')).toBe(true);
       expect(validator.validateCN('My-Common_Name')).toBe(true);
       expect(validator.validateCN('CN123')).toBe(true);
+      expect(validator.validateCN('Facturación')).toBe(true);
     });
 
     it('should reject too short CN', () => {

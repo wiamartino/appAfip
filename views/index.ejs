@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html>
+<html lang="es">
 <head>
+  <meta charset="utf-8" />
   <title>appAFIP</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel='stylesheet' href='/stylesheets/style.css' />
@@ -30,16 +31,16 @@
               </div>
               <div class="mb-3">
                 <label for="param_o" class="form-label">Organización (O)</label>
-                <input id="param_o" type="text" name="param_o" class="form-control" placeholder="Mi Organización" required />
+                <input id="param_o" type="text" name="param_o" class="form-control" placeholder="Mi Organización" minlength="2" maxlength="64" required />
               </div>
               <div class="mb-3">
                 <label for="param_cn" class="form-label">Common Name (CN)</label>
-                <input id="param_cn" type="text" name="param_cn" class="form-control" placeholder="Nombre común" required />
+                <input id="param_cn" type="text" name="param_cn" class="form-control" placeholder="Nombre común" minlength="2" maxlength="64" required />
               </div>
               <div class="mb-3">
                 <label for="param_snumber" class="form-label">CUIT</label>
-                <input id="param_snumber" type="text" inputmode="numeric" name="param_snumber" class="form-control" placeholder="Ej: 20301234567" required aria-describedby="cuitHelp" />
-                <small id="cuitHelp" class="form-hint">Debe tener 10 u 11 dígitos.</small>
+                <input id="param_snumber" type="text" inputmode="numeric" pattern="\d{2}-?\d{8}-?\d" maxlength="13" name="param_snumber" class="form-control" placeholder="Ej: 20301234567" required aria-describedby="cuitHelp" />
+                <small id="cuitHelp" class="form-hint">11 dígitos, con o sin guiones (ej: 20-30123456-3).</small>
                 <div class="invalid-feedback" aria-live="polite">El CUIT debe tener 11 dígitos numéricos.</div>
               </div>
               <div class="text-center">
@@ -57,25 +58,25 @@
             <form id='getP12Form' action='/getP12' method="POST" enctype="multipart/form-data" novalidate>
               <div class="mb-3">
                 <label for="userp12" class="form-label">Usuario</label>
-                <input id="userp12" type="text" name="userp12" class="form-control" placeholder="Usuario" required />
+                <input id="userp12" type="text" name="userp12" class="form-control" placeholder="Usuario" minlength="3" maxlength="100" required />
               </div>
               <div class="mb-3">
                 <label for="passp12" class="form-label">Password</label>
-                <input id="passp12" type="password" name="passp12" class="form-control" placeholder="Password" minlength="6" required aria-describedby="passHelp" />
+                <input id="passp12" type="password" name="passp12" class="form-control" placeholder="Password" minlength="6" maxlength="128" required aria-describedby="passHelp" />
                 <small id="passHelp" class="form-hint">Mínimo 6 caracteres.</small>
                 <div class="invalid-feedback" aria-live="polite">La contraseña debe tener al menos 6 caracteres.</div>
               </div>
               <div class="mb-3">
                 <label for="privada" class="form-label">Privada</label>
                  <input id="privada" type="file" name="privada" class="form-control" accept=".key,.pem" required aria-describedby="privHelp" />
-                 <small id="privHelp" class="form-hint">Formato aceptado: .key o .pem</small>
+                 <small id="privHelp" class="form-hint">Formato aceptado: .key o .pem (PEM)</small>
                  <div class="invalid-feedback" aria-live="polite">Debe seleccionar un archivo de clave privada (.key/.pem).</div>
               </div>
               <div class="mb-3">
                 <label for="certCRT" class="form-label">Archivo CRT</label>
-                 <input id="certCRT" type="file" name="certCRT" class="form-control" accept=".crt,.pem" required aria-describedby="crtHelp" />
-                 <small id="crtHelp" class="form-hint">Formato aceptado: .crt o .pem</small>
-                 <div class="invalid-feedback" aria-live="polite">Debe seleccionar un certificado (.crt/.pem).</div>
+                 <input id="certCRT" type="file" name="certCRT" class="form-control" accept=".crt,.cer,.pem" required aria-describedby="crtHelp" />
+                 <small id="crtHelp" class="form-hint">Formato aceptado: .crt, .cer o .pem (PEM)</small>
+                 <div class="invalid-feedback" aria-live="polite">Debe seleccionar un certificado (.crt/.cer/.pem).</div>
               </div>
               <div class="text-center">
                 <input type="submit" class="btn btn-primary" value="Generar" />

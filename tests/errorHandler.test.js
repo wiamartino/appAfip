@@ -14,7 +14,8 @@ describe('Error Handler Middleware', () => {
       locals: {},
       status: jest.fn().mockReturnThis(),
       json: jest.fn().mockReturnThis(),
-      render: jest.fn().mockReturnThis()
+      render: jest.fn().mockReturnThis(),
+      headersSent: false
     };
     next = jest.fn();
 
@@ -44,6 +45,7 @@ describe('Error Handler Middleware', () => {
 
   it('should set error message in res.locals', () => {
     const error = new Error('Test error');
+    error.status = 400;
     errorHandler(error, req, res, next);
 
     expect(res.locals.message).toBe('Test error');
@@ -151,6 +153,51 @@ describe('Error Handler Middleware', () => {
     errorHandler(error, req, res, next);
 
     expect(res.render).toHaveBeenCalledWith('error');
+  });
+
+  it('should hide internal error details outside development', () => {
+    req.app.get.mockReturnValue('production');
+    req.accepts.mockImplementation((type) => type === 'json');
+    const error = new Error('ENOENT: /secret/path');
+
+    errorHandler(error, req, res, next);
+
+    expect(res.json).toHaveBeenCalledWith({
+      error: { message: 'Internal Server Error', status: 500 }
+    });
+    expect(res.locals.message).toBe('Internal Server Error');
+  });
+
+  it('should show internal error details in development', () => {
+    req.app.get.mockReturnValue('development');
+    req.accepts.mockImplementation((type) => type === 'json');
+    const error = new Error('ENOENT: /secret/path');
+
+    errorHandler(error, req, res, next);
+
+    expect(res.json.mock.calls[0][0].error.message).toBe('ENOENT: /secret/path');
+  });
+
+  it('should keep client error messages in production', () => {
+    req.app.get.mockReturnValue('production');
+    req.accepts.mockImplementation((type) => type === 'json');
+    const error = new Error('CUIT inválido');
+    error.status = 400;
+
+    errorHandler(error, req, res, next);
+
+    expect(res.json.mock.calls[0][0].error.message).toBe('CUIT inválido');
+  });
+
+  it('should delegate to Express when headers were already sent', () => {
+    res.headersSent = true;
+    const error = new Error('Stream failed');
+
+    errorHandler(error, req, res, next);
+
+    expect(next).toHaveBeenCalledWith(error);
+    expect(res.status).not.toHaveBeenCalled();
+    expect(res.render).not.toHaveBeenCalled();
   });
 
   it('should default to Internal Server Error message for 500 errors without message', () => {

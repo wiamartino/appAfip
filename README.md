@@ -9,8 +9,8 @@ AppAfip es una aplicación web para generar y administrar certificados digitales
 ## Instalación
 
 ### Requisitos previos
-- Node.js (v14 o superior)
-- npm (v6 o superior)
+- Node.js (v18 o superior)
+- npm (v9 o superior)
 
 ### Pasos de instalación
 1. Clonar el repositorio:
@@ -40,9 +40,9 @@ AppAfip es una aplicación web para generar y administrar certificados digitales
 
 1. Completa el formulario "Generar privada y CSR" con los siguientes datos:
    - **C**: País (predeterminado: AR)
-   - **O**: Nombre de la organización
-   - **CN**: Nombre común
-   - **serialNumber / CUIT**: Número de CUIT
+   - **O**: Nombre de la organización (2 a 64 caracteres; admite acentos y ñ)
+   - **CN**: Nombre común (2 a 64 caracteres)
+   - **serialNumber / CUIT**: Número de CUIT (11 dígitos, con o sin guiones; se valida el dígito verificador)
 
 2. Haz clic en "Generar" y se descargará un archivo ZIP con:
    - `privada.key`: Clave privada
@@ -53,8 +53,10 @@ AppAfip es una aplicación web para generar y administrar certificados digitales
 1. Completa el formulario "Generar P12" con los siguientes datos:
    - **Usuario**: Nombre amigable para el certificado
    - **Password**: Contraseña para proteger el archivo P12
-   - **Privada**: Selecciona tu archivo de clave privada (.key)
-   - **Archivo CRT**: Selecciona tu archivo de certificado (.crt)
+   - **Privada**: Selecciona tu archivo de clave privada en formato PEM (.key o .pem)
+   - **Archivo CRT**: Selecciona el certificado emitido por AFIP en formato PEM (.crt, .cer o .pem)
+
+   La clave privada debe corresponder al certificado; si no, se informa el error.
 
 2. Haz clic en "Generar" y se descargará el archivo P12 (`username+store.p12`).
 
@@ -73,17 +75,20 @@ appAfip/
 ├── public/               # Archivos estáticos
 │   ├── images/
 │   │   └── background.jpg
+│   ├── scripts/
+│   │   └── app.js        # Validación y envío de formularios en el navegador
 │   └── stylesheets/
 │       └── style.css     # Estilos CSS
 ├── routes/
-│   ├── index.js          # Rutas principales
-│   └── users.js          # Rutas de usuarios (no implementado)
+│   └── index.js          # Rutas principales
 ├── utils/
 │   └── validator.js      # Utilidades de validación
 ├── views/
 │   ├── error.ejs         # Vista de error
 │   └── index.ejs         # Vista principal
+├── tests/                # Tests (Jest + Supertest)
 ├── app.js                # Configuración de la aplicación
+├── eslint.config.js      # Configuración de ESLint
 ├── package.json          # Dependencias y configuración del proyecto
 └── README.md             # Este archivo
 ```
@@ -93,7 +98,27 @@ appAfip/
 - La aplicación implementa validación de entrada para prevenir ataques de inyección
 - Las claves privadas se generan con RSA de 2048 bits
 - Los archivos P12 se protegen con contraseña proporcionada por el usuario
+- El CSR se firma con SHA-256 y el sujeto usa los OIDs estándar (C, O, CN, serialNumber)
+- Los archivos subidos se procesan en memoria: no se escriben en disco
 - La aplicación no almacena ningún dato sensible
+
+## Configuración
+
+Variables de entorno (ver `.env.example`):
+
+- `PORT`: puerto del servidor (por defecto 3000)
+- `NODE_ENV`: `development` o `production`. En producción no se muestran detalles de errores internos
+- `TRUST_PROXY`: si la app corre detrás de un proxy inverso, cantidad de proxies (ej. `1`) para que el límite de solicitudes use la IP real del cliente
+
+## Desarrollo
+
+```bash
+npm test
+```
+
+```bash
+npm run lint
+```
 
 ## Contribución
 

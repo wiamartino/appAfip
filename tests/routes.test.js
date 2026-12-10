@@ -19,7 +19,7 @@ describe('Routes - index.js', () => {
         .send({
           param_o: 'Test Org',
           param_cn: 'Test.CN',
-          param_snumber: '20309999995'
+          param_snumber: '20301234563'
         });
 
       expect(res.status).toBe(400);
@@ -34,7 +34,7 @@ describe('Routes - index.js', () => {
           param_c: 'ARG', // Should be 2 chars
           param_o: 'Test Org',
           param_cn: 'Test.CN',
-          param_snumber: '20309999995'
+          param_snumber: '20301234563'
         });
 
       expect(res.status).toBe(400);
@@ -49,7 +49,7 @@ describe('Routes - index.js', () => {
           param_c: 'AR',
           param_o: 'T', // Too short
           param_cn: 'Test.CN',
-          param_snumber: '20309999995'
+          param_snumber: '20301234563'
         });
 
       expect(res.status).toBe(400);
@@ -64,7 +64,7 @@ describe('Routes - index.js', () => {
           param_c: 'AR',
           param_o: 'Test Org',
           param_cn: 'T', // Too short
-          param_snumber: '20309999995'
+          param_snumber: '20301234563'
         });
 
       expect(res.status).toBe(400);
@@ -100,6 +100,10 @@ describe('Routes - index.js', () => {
       expect(res.status).toBe(400);
       expect(res.body).toHaveProperty('error');
       expect(res.body.error).toHaveProperty('message');
+      expect(res.body.errors.map((e) => e.param).sort()).toEqual(
+        ['param_c', 'param_cn', 'param_o', 'param_snumber']
+      );
+      res.body.errors.forEach((e) => expect(typeof e.msg).toBe('string'));
     });
   });
 
@@ -169,7 +173,7 @@ describe('Routes - index.js', () => {
             param_c: 'AR',
             param_o: 'Test Org',
             param_cn: 'Test.CN',
-            param_snumber: '20309999995'
+            param_snumber: '20301234563'
           })
       );
 
@@ -177,8 +181,9 @@ describe('Routes - index.js', () => {
       
       // All should complete (rate limit is high in test environment)
       responses.forEach(res => {
-        expect([200, 400, 429]).toContain(res.status);
+        expect([200, 429]).toContain(res.status);
       });
+      expect(responses[0].headers).toHaveProperty('ratelimit-limit');
     });
   });
 
