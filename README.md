@@ -9,7 +9,7 @@ AppAfip es una aplicación web para generar y administrar certificados digitales
 ## Instalación
 
 ### Requisitos previos
-- Node.js (v18 o superior)
+- Node.js (v20 o superior)
 - npm (v9 o superior)
 
 ### Pasos de instalación

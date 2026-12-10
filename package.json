@@ -31,13 +31,19 @@
     "@eslint/js": "^9.39.5",
     "eslint": "^9.39.2",
     "globals": "^17.15.0",
-    "jest": "^29.7.0",
+    "jest": "^30.5.2",
     "nodemon": "^3.1.11",
     "supertest": "^7.0.0"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.0.0"
   },
   "author": "Walter Iamartino <walteriamartino@gmail.com>",
-  "license": "MIT"
+  "license": "MIT",
+  "overrides": {
+    "glob": "^15.0.3",
+    "test-exclude": {
+      "minimatch": "^11.0.12"
+    }
+  }
 }
