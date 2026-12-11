@@ -1,21 +1,49 @@
 {
   "name": "appafip",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
+  "description": "Generador de certificados digitales para AFIP",
   "scripts": {
-    "start": "node ./bin/www"
+    "start": "node ./bin/www",
+    "dev": "nodemon ./bin/www",
+    "test": "node ./node_modules/jest/bin/jest.js",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "start:prod": "NODE_ENV=production node ./bin/www"
   },
   "dependencies": {
-    "archiver": "^5.3.1",
-    "body-parser": "^1.20.2",
-    "cookie-parser": "~1.4.3",
-    "debug": "^4.3.4",
-    "ejs": "^3.1.9",
-    "express": "^4.18.2",
-    "express-fileupload": "^1.4.0",
-    "forge": "^2.3.0",
-    "morgan": "^1.10.0",
-    "node-forge": "^1.3.1",
-    "serve-favicon": "^2.5.0"
+    "adm-zip": "^0.6.1",
+    "compression": "^1.8.1",
+    "cookie-parser": "~1.4.7",
+    "debug": "^4.4.3",
+    "dotenv": "^17.2.3",
+    "ejs": "^3.1.10",
+    "express": "^5.2.1",
+    "express-fileupload": "^1.5.2",
+    "express-rate-limit": "^7.4.0",
+    "express-validator": "^7.2.0",
+    "helmet": "^8.1.0",
+    "morgan": "^1.10.1",
+    "node-forge": "^1.3.3",
+    "serve-favicon": "^2.5.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.2",
+    "globals": "^17.15.0",
+    "jest": "^30.5.2",
+    "nodemon": "^3.1.11",
+    "supertest": "^7.0.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "author": "Walter Iamartino <walteriamartino@gmail.com>",
+  "license": "MIT",
+  "overrides": {
+    "glob": "^15.0.3",
+    "test-exclude": {
+      "minimatch": "^11.0.12"
+    }
   }
 }

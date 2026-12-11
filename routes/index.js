@@ -1,78 +1,70 @@
 const express = require('express');
 const router = express.Router();
-const forge = require('node-forge');
-const archiver = require('archiver');
+const certificateController = require('../controllers/certificateController');
+const rateLimit = require('express-rate-limit');
+const { body, validationResult } = require('express-validator');
+const validator = require('../utils/validator');
+
+// Limiter específico para rutas que generan/descargan archivos
+const genLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 100,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
 
 router.get('/', (req, res) => {
   res.render('index');
 });
 
-router.post('/getCerts', (req, res) => {
-  try {
-    const keys = forge.pki.rsa.generateKeyPair(2048);
-    const csr = forge.pki.createCertificationRequest();
-    const cuit = 'CUIT ' + req.body.param_snumber;
-
-    csr.publicKey = keys.publicKey;
-
-    csr.setSubject([
-      { name: 'countryName', value: req.body.param_c, type: 'countryName' },
-      { name: 'organizationName', value: req.body.param_o, type: 'organizationName' },
-      { name: 'commonName', value: req.body.param_cn, type: 'commonName' },
-      { name: 'serialName', value: cuit, type: 'serialName' }
-    ]);
-
-    csr.sign(keys.privateKey);
-
-    const pem = forge.pki.certificationRequestToPem(csr);
-    const privadapem = forge.pki.privateKeyToPem(keys.privateKey);
-
-    const archive = archiver('zip');
-
-    archive.on('error', (err) => {
-      console.error('An error occurred while creating the archive:', err);
-      res.status(500).send({ error: err.message });
-    });
-
-    archive.on('end', () => {
-      console.log('Archive wrote %d bytes', archive.pointer());
-    });
-
-    const nombreZip = `certificados - ${req.body.param_o}.zip`;
-
-    res.attachment(nombreZip);
-    archive.pipe(res);
-    archive.append(privadapem, { name: 'privada.key' });
-    archive.append(pem, { name: 'certificado.csr' });
-    archive.finalize();
-  } catch (error) {
-    console.error('An error occurred:', error);
-    res.status(500).send('Internal Server Error');
+/**
+ * Convierte los errores de express-validator en un error 400 con detalle por campo.
+ * (En express-validator v7 el nombre del campo está en `path`, no en `param`.)
+ */
+function handleValidation(req, res, next) {
+  const errors = validationResult(req);
+  if (errors.isEmpty()) {
+    return next();
   }
-});
+  const list = errors.array();
+  const err = new Error(list.map(e => e.msg).join(', '));
+  err.status = 400;
+  err.validationErrors = list.map(e => ({
+    param: e.path,
+    msg: e.msg,
+  }));
+  return next(err);
+}
 
-router.post('/getP12', (req, res) => {
-  try {
-    const privateKey = forge.pki.privateKeyFromPem(req.files.privada.data.toString());
-    const cert = forge.pki.certificateFromPem(req.files.certCRT.data.toString());
+const { NAME_MIN_LENGTH, NAME_MAX_LENGTH } = validator;
 
-    const p12Asn1 = forge.pkcs12.toPkcs12Asn1(
-      privateKey, cert, req.body.passp12,
-      { friendlyName: req.body.userp12, algorithm: '3des' }
-    );
+// Validaciones para generación de CSR (mismos límites que utils/validator)
+const validateGenerateCerts = [
+  body('param_c').isString().trim().isLength({ min: 2, max: 2 }).withMessage('Código de país debe tener 2 caracteres'),
+  body('param_o').isString().trim()
+    .isLength({ min: NAME_MIN_LENGTH, max: NAME_MAX_LENGTH })
+    .withMessage(`La organización debe tener entre ${NAME_MIN_LENGTH} y ${NAME_MAX_LENGTH} caracteres`)
+    .bail()
+    .custom(validator.validateOrg).withMessage('La organización contiene caracteres no permitidos'),
+  body('param_cn').isString().trim()
+    .isLength({ min: NAME_MIN_LENGTH, max: NAME_MAX_LENGTH })
+    .withMessage(`El Common Name debe tener entre ${NAME_MIN_LENGTH} y ${NAME_MAX_LENGTH} caracteres`)
+    .bail()
+    .custom(validator.validateCN).withMessage('El Common Name contiene caracteres no permitidos'),
+  body('param_snumber').isString().customSanitizer(validator.normalizeCuit)
+    .matches(/^\d{11}$/).withMessage('CUIT debe tener 11 dígitos')
+    .bail()
+    .custom(validator.validateCuit).withMessage('CUIT inválido (dígito verificador incorrecto)'),
+];
 
-    const p12Der = forge.asn1.toDer(p12Asn1).getBytes();
-    const p12b64 = forge.util.encode64(p12Der);
-    const nombreArchivo = `${req.body.userp12}+store.p12`;
-    const archivo = Buffer.from(p12b64, 'base64');
+router.post('/getCerts', genLimiter, validateGenerateCerts, handleValidation, certificateController.generateCerts);
 
-    res.setHeader('Content-type', 'application/octet-stream');
-    res.setHeader('Content-Disposition', `filename=${nombreArchivo}`);
-    res.send(archivo);
-  } catch (error) {
-    console.error('An error occurred:', error);
-    res.status(500).send('Internal Server Error');
-  }
-});
+// Validaciones para generación de P12
+const validateGenerateP12 = [
+  body('userp12').isString().trim().isLength({ min: 3, max: 100 }).withMessage('Usuario inválido (entre 3 y 100 caracteres)'),
+  body('passp12').isString().isLength({ min: 6, max: 128 }).withMessage('La contraseña debe tener entre 6 y 128 caracteres'),
+];
+
+router.post('/getP12', genLimiter, validateGenerateP12, handleValidation, certificateController.generateP12);
 
 module.exports = router;
